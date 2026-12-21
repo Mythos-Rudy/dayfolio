@@ -1,0 +1,27 @@
+# Personal runtime data & backups
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+.env
+.env.*
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local planning & agent docs (not tracked in GitHub repo)
+AGENTS.md
+工作日历产品需求文档*.md
+需求文档*.md

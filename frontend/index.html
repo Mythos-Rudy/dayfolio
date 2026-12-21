@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dayfolio · 纸墨工作日历</title>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <!-- Auth Gate (only shown when CALENDAR_PASSWORD is enabled and not authenticated) -->
+  <div id="auth-gate" class="auth-gate hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <div class="auth-seal" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="36" height="36" fill="none">
+          <rect x="3" y="5" width="30" height="28" rx="6" stroke="currentColor" stroke-width="2" />
+          <path d="M3 13h30" stroke="currentColor" stroke-width="2" />
+          <path d="M12 2v6M24 2v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <circle cx="13" cy="21" r="2.2" fill="currentColor" />
+          <path d="M18.5 21h6.5M12 27h13" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </div>
+      <h1 id="auth-title" class="auth-title">Dayfolio</h1>
+      <p class="auth-subtitle">纸墨工作日历 · 请输入个人访问密码</p>
+      <form id="auth-form" class="auth-form">
+        <input
+          id="auth-password"
+          type="password"
+          class="input auth-input"
+          placeholder="访问密码"
+          autocomplete="current-password"
+          required
+        />
+        <div id="auth-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-block">进入工作日历</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Application Shell -->
+  <div id="app-shell" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" id="brand-home" title="回到日历主工作区">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+              <rect x="2.5" y="4" width="19" height="17.5" rx="4" stroke="currentColor" stroke-width="1.8" />
+              <path d="M2.5 9.5h19" stroke="currentColor" stroke-width="1.8" />
+              <path d="M8 2v4M16 2v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="8.5" cy="14.5" r="1.5" fill="currentColor" />
+              <path d="M12.5 14.5h4.5M8 18h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="brand-name">Dayfolio</span>
+          <span class="brand-edition">工作日历</span>
+        </div>
+
+        <nav class="main-nav" aria-label="主导航">
+          <button class="nav-pill active" data-view="calendar">日历</button>
+          <button class="nav-pill" data-view="settings">设置</button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <div class="search-wrap" id="global-search-wrap">
+          <svg class="search-icon" viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.7" />
+            <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+          <input
+            id="global-search-input"
+            type="search"
+            class="search-input"
+            placeholder="搜索事项标题或备注… ( / )"
+            autocomplete="off"
+          />
+          <div id="global-search-dropdown" class="search-dropdown hidden"></div>
+        </div>
+
+        <div class="sync-indicator" id="sync-indicator" title="与本地服务实时同步 · 切回标签页自动刷新">
+          <span class="sync-dot"></span>
+          <span class="sync-text" id="sync-text">已同步</span>
+        </div>
+
+        <button id="btn-logout" class="btn btn-ghost btn-sm hidden" title="退出登录">退出</button>
+      </div>
+    </header>
+
+    <!-- View 1: Calendar Main Workspace (Default P0 Home - Split View) -->
+    <main id="view-calendar" class="view view-calendar active">
+      <!-- Left Column: Karpathy Item Pool -->
+      <aside class="pool-pane" aria-label="事项池">
+        <div class="pool-header">
+          <form id="pool-quick-add-form" class="quick-add-form">
+            <input
+              id="pool-quick-add-input"
+              type="text"
+              class="quick-add-input"
+              placeholder="输入新事项，回车直接置顶到待办…"
+              autocomplete="off"
+            />
+            <button type="submit" class="quick-add-btn" title="新增到待办顶部">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </button>
+          </form>
+
+          <div class="pool-status-tabs" role="tablist" aria-label="事项状态">
+            <button class="status-tab active" data-pool-status="todo" role="tab">
+              待办 <span class="tab-count" id="count-todo">0</span>
+            </button>
+            <button class="status-tab" data-pool-status="done" role="tab">
+              已完成 <span class="tab-count" id="count-done">0</span>
+            </button>
+            <button class="status-tab" data-pool-status="shelved" role="tab">
+              已搁置 <span class="tab-count" id="count-shelved">0</span>
+            </button>
+            <button class="status-tab" data-pool-status="deleted" role="tab">
+              回收区 <span class="tab-count" id="count-deleted">0</span>
+            </button>
+          </div>
+
+          <div class="pool-filters">
+            <select id="filter-root" class="select-compact" title="按根项目筛选">
+              <option value="">全部项目</option>
+            </select>
+            <select id="filter-tag" class="select-compact" title="按父节点标签筛选（向下继承）">
+              <option value="">全部标签</option>
+            </select>
+            <button id="btn-manage-tags" type="button" class="btn-tag-manage" title="管理父节点标签"># 标签</button>
+            <button id="btn-clear-filters" class="btn-link hidden">清除</button>
+          </div>
+        </div>
+
+        <div id="pool-list-container" class="pool-list-container"></div>
+
+        <div class="pool-footer-hint">
+          <span>拖入右侧月历 = 新增排期</span>
+          <span class="dot-sep">·</span>
+          <span>非置顶 <span id="hint-workdays">7</span> 工作日静默搁置</span>
+        </div>
+      </aside>
+
+      <!-- Right Column: Month Calendar Canvas -->
+      <section class="calendar-pane" aria-label="月视图">
+        <div class="calendar-toolbar">
+          <div class="calendar-title-group">
+            <h1 id="calendar-month-title" class="month-heading">2026 年 12 月</h1>
+            <div class="month-nav-group">
+              <button id="btn-prev-month" class="icon-btn" title="上一月" aria-label="上一月">
+                <svg viewBox="0 0 16 16" width="15" height="15" fill="none">
+                  <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <button id="btn-today" class="btn btn-subtle btn-sm">今天</button>
+              <button id="btn-next-month" class="icon-btn" title="下一月" aria-label="下一月">
+                <svg viewBox="0 0 16 16" width="15" height="15" fill="none">
+                  <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <input id="month-jump-input" type="month" class="month-jump" title="跳转到指定年月" aria-label="跳转到指定年月" />
+            </div>
+
+            <label class="calendar-done-toggle" title="勾选后月视图仅显示已完成任务，取消勾选恢复显示全部安排">
+              <input id="calendar-done-only-toggle" type="checkbox" />
+              <span class="done-toggle-check" aria-hidden="true">✓</span>
+              <span>仅看已完成</span>
+            </label>
+          </div>
+
+          <div class="calendar-legend">
+            <span class="legend-item">
+              <span class="legend-kbd">拖入</span> 新增排期
+            </span>
+            <span class="legend-item">
+              <span class="legend-kbd">跨日拖</span> 移动排期
+            </span>
+            <span class="legend-item">
+              <span class="legend-kbd">格子 +</span> 快建临时事项
+            </span>
+          </div>
+        </div>
+
+        <div id="calendar-scroll-wrap" class="calendar-scroll-wrap">
+          <div id="calendar-weekdays" class="calendar-weekdays"></div>
+          <div id="calendar-grid" class="calendar-grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- View 2: Settings, Recycle Bin, Snapshots & Backup -->
+    <main id="view-settings" class="view view-settings">
+      <div class="settings-container">
+        <div class="settings-grid">
+          <!-- Preferences -->
+          <section class="settings-card">
+            <h2 class="card-title">日历偏好</h2>
+            <p class="card-desc">业务日期固定保存为 YYYY-MM-DD，切换时区不会漂移已有排期。</p>
+            <form id="settings-form" class="settings-form">
+              <div class="field-row">
+                <label class="field-label" for="setting-timezone">时区</label>
+                <select id="setting-timezone" class="input">
+                  <option value="Asia/Shanghai">Asia/Shanghai (UTC+8 中国标准时间)</option>
+                  <option value="Asia/Hong_Kong">Asia/Hong_Kong (UTC+8)</option>
+                  <option value="Asia/Tokyo">Asia/Tokyo (UTC+9)</option>
+                  <option value="Asia/Singapore">Asia/Singapore (UTC+8)</option>
+                  <option value="America/Los_Angeles">America/Los_Angeles (太平洋时间)</option>
+                  <option value="America/New_York">America/New_York (美东时间)</option>
+                  <option value="Europe/London">Europe/London (伦敦时间)</option>
+                  <option value="UTC">UTC</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <label class="field-label" for="setting-week-start">周起始日</label>
+                <select id="setting-week-start" class="input">
+                  <option value="1">周一（默认）</option>
+                  <option value="7">周日</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <label class="field-label" for="setting-auto-shelve">自动静默搁置阈值（工作日）</label>
+                <div class="input-with-unit">
+                  <input id="setting-auto-shelve" type="number" min="1" max="365" class="input" value="7" />
+                  <span class="unit-label">个工作日（周一至周五，跳过周末）</span>
+                </div>
+              </div>
+              <div class="settings-actions">
+                <button type="submit" class="btn btn-primary btn-sm">保存偏好设置</button>
+                <span id="settings-auth-badge" class="auth-status-pill"></span>
+              </div>
+            </form>
+          </section>
+
+          <!-- Snapshots -->
+          <section class="settings-card">
+            <div class="card-header-row">
+              <div>
+                <h2 class="card-title">按日滚动自动快照</h2>
+                <p class="card-desc">SQLite WAL 模式保护；每日首次写入自动热备份，保留最近 14 天。</p>
+              </div>
+              <button id="btn-create-snapshot" class="btn btn-subtle btn-sm">立即生成快照</button>
+            </div>
+            <div id="snapshots-list" class="snapshots-list"></div>
+          </section>
+
+          <!-- Full JSON Export & Step-by-step Import -->
+          <section class="settings-card settings-card-wide">
+            <div class="card-header-row">
+              <div>
+                <h2 class="card-title">版本化全量 JSON 导入与导出</h2>
+                <p class="card-desc">导出包含全部事项（含三级树与回收区）、排期、标签与偏好；导入先校验并预览差异，单事务原子提交。</p>
+              </div>
+              <button id="btn-export-backup" class="btn btn-primary btn-sm">导出全量 JSON 备份</button>
+            </div>
+
+            <div class="backup-import-box">
+              <div class="backup-upload-row">
+                <label class="file-upload-btn">
+                  <input id="backup-file-input" type="file" accept=".json,application/json" />
+                  <span>选择 JSON 备份文件进行校验与预览</span>
+                </label>
+                <span id="backup-file-name" class="muted-text">未选择文件</span>
+              </div>
+
+              <div id="backup-preview-panel" class="backup-preview hidden"></div>
+            </div>
+          </section>
+
+          <!-- Unified Soft-delete Recycle Bin -->
+          <section class="settings-card settings-card-wide">
+            <div class="card-header-row">
+              <div>
+                <h2 class="card-title">统一回收区（纯软删除）</h2>
+                <p class="card-desc">为保护历史排期完整与零外键残缺，系统不做物理删除；回收区条目永久可查看与一键恢复。</p>
+              </div>
+              <span id="recycle-count-badge" class="pill-count">0 项</span>
+            </div>
+            <div id="recycle-bin-list" class="recycle-list"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Slide-over Drawer Backdrop -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+  <!-- Item Detail Drawer -->
+  <aside id="item-drawer" class="drawer hidden" aria-label="事项详情">
+    <div id="item-drawer-content" class="drawer-inner"></div>
+  </aside>
+
+  <!-- Day Detail Drawer -->
+  <aside id="day-drawer" class="drawer drawer-narrow hidden" aria-label="当日排期">
+    <div id="day-drawer-content" class="drawer-inner"></div>
+  </aside>
+
+  <!-- Generic Lightweight Modal (Quick Create on Date / Confirm Cascade Delete / Reparent) -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="modal-card" class="modal-card"></div>
+  </div>
+
+  <!-- Floating Toast / 5s Undo Bar -->
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
